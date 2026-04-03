@@ -1,0 +1,1429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ServiceNow Demo – Mandatory Fields & Update Sets</title>
+  <style>
+    /* ── Reset & base ── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Segoe UI", Arial, sans-serif;
+      background: #f0f2f5;
+      color: #1d2d3e;
+      min-height: 100vh;
+    }
+
+    /* ── Top nav bar (ServiceNow look) ── */
+    .topbar {
+      background: #293e40;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      padding: 0 24px;
+      height: 48px;
+      gap: 16px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 2px 6px rgba(0,0,0,.35);
+    }
+    .topbar .logo {
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: .5px;
+      color: #81c784;
+    }
+    .topbar .tabs { display: flex; gap: 4px; margin-left: auto; }
+    .topbar .tab-btn {
+      background: transparent;
+      border: none;
+      color: #ccc;
+      padding: 6px 14px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 13px;
+      transition: background .2s, color .2s;
+    }
+    .topbar .tab-btn:hover, .topbar .tab-btn.active {
+      background: #3d5a5c;
+      color: #fff;
+    }
+
+    /* ── Page layout ── */
+    .page { display: none; padding: 28px 32px; }
+    .page.active { display: block; }
+
+    /* ── Cards ── */
+    .card {
+      background: #fff;
+      border-radius: 8px;
+      box-shadow: 0 1px 4px rgba(0,0,0,.12);
+      padding: 24px 28px;
+      margin-bottom: 24px;
+    }
+    .card-title {
+      font-size: 16px;
+      font-weight: 600;
+      color: #293e40;
+      border-bottom: 2px solid #e6ecf0;
+      padding-bottom: 10px;
+      margin-bottom: 18px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .badge {
+      display: inline-block;
+      background: #e3f2fd;
+      color: #1565c0;
+      border-radius: 12px;
+      padding: 2px 10px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .badge-green { background: #e8f5e9; color: #2e7d32; }
+    .badge-orange { background: #fff3e0; color: #e65100; }
+    .badge-red { background: #ffebee; color: #c62828; }
+
+    /* ── Form grid ── */
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px 32px;
+    }
+    .form-group { display: flex; flex-direction: column; gap: 5px; }
+    .form-group.full { grid-column: 1 / -1; }
+    label {
+      font-size: 13px;
+      font-weight: 600;
+      color: #3a4a5c;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .req-star { color: #d32f2f; font-size: 14px; }
+    .mandatory-badge {
+      font-size: 10px;
+      background: #ffebee;
+      color: #c62828;
+      border-radius: 8px;
+      padding: 1px 7px;
+      font-weight: 600;
+    }
+    input[type="text"], select, textarea {
+      border: 1px solid #cdd5de;
+      border-radius: 5px;
+      padding: 8px 11px;
+      font-size: 13px;
+      color: #1d2d3e;
+      background: #fff;
+      transition: border-color .2s, box-shadow .2s, background .2s;
+      width: 100%;
+    }
+    input[type="text"]:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: #1565c0;
+      box-shadow: 0 0 0 3px rgba(21,101,192,.15);
+    }
+    input.has-error, select.has-error, textarea.has-error {
+      border-color: #d32f2f;
+      box-shadow: 0 0 0 3px rgba(211,47,47,.12);
+    }
+    input[readonly], select[disabled], textarea[readonly] {
+      background: #f5f7fa;
+      color: #888;
+      cursor: not-allowed;
+    }
+    textarea { resize: vertical; min-height: 80px; }
+    .error-msg {
+      font-size: 11px;
+      color: #d32f2f;
+      min-height: 15px;
+    }
+    .policy-hint {
+      font-size: 11px;
+      color: #1565c0;
+      font-style: italic;
+      min-height: 15px;
+    }
+
+    /* ── Policy status panel ── */
+    .policy-panel {
+      background: #f7f9fc;
+      border: 1px solid #dce3ea;
+      border-radius: 6px;
+      padding: 14px 18px;
+      margin-bottom: 20px;
+    }
+    .policy-panel h4 {
+      font-size: 13px;
+      font-weight: 700;
+      color: #293e40;
+      margin-bottom: 10px;
+    }
+    .policy-list { display: flex; flex-direction: column; gap: 6px; }
+    .policy-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      padding: 5px 8px;
+      border-radius: 4px;
+      transition: background .2s;
+    }
+    .policy-item.active { background: #e8f5e9; }
+    .policy-item .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #bbb;
+      flex-shrink: 0;
+      transition: background .2s;
+    }
+    .policy-item.active .dot { background: #43a047; }
+    .policy-item .rule { font-weight: 600; color: #293e40; }
+    .policy-item .effect { color: #555; }
+
+    /* ── Buttons ── */
+    .btn {
+      border: none;
+      border-radius: 5px;
+      padding: 9px 22px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background .2s, transform .1s;
+    }
+    .btn:active { transform: scale(.98); }
+    .btn-primary { background: #1565c0; color: #fff; }
+    .btn-primary:hover { background: #0d47a1; }
+    .btn-success { background: #2e7d32; color: #fff; }
+    .btn-success:hover { background: #1b5e20; }
+    .btn-secondary { background: #546e7a; color: #fff; }
+    .btn-secondary:hover { background: #37474f; }
+    .btn-danger { background: #c62828; color: #fff; }
+    .btn-danger:hover { background: #b71c1c; }
+    .btn-sm { padding: 5px 14px; font-size: 12px; }
+
+    .form-actions { display: flex; gap: 12px; margin-top: 24px; flex-wrap: wrap; }
+
+    /* ── Toast notification ── */
+    #toast {
+      position: fixed;
+      bottom: 30px;
+      right: 30px;
+      background: #293e40;
+      color: #fff;
+      padding: 12px 22px;
+      border-radius: 6px;
+      font-size: 13px;
+      box-shadow: 0 4px 12px rgba(0,0,0,.3);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .3s;
+      z-index: 9999;
+      max-width: 360px;
+    }
+    #toast.show { opacity: 1; }
+    #toast.success { border-left: 4px solid #43a047; }
+    #toast.error { border-left: 4px solid #d32f2f; }
+    #toast.info { border-left: 4px solid #1565c0; }
+
+    /* ── Update Set steps ── */
+    .steps { counter-reset: step; display: flex; flex-direction: column; gap: 18px; }
+    .step {
+      display: flex;
+      gap: 16px;
+      align-items: flex-start;
+      padding: 14px 18px;
+      background: #f7f9fc;
+      border-radius: 8px;
+      border-left: 4px solid #1565c0;
+      position: relative;
+    }
+    .step-num {
+      width: 30px;
+      height: 30px;
+      background: #1565c0;
+      color: #fff;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 13px;
+      flex-shrink: 0;
+    }
+    .step-body { flex: 1; }
+    .step-body h4 { font-size: 14px; font-weight: 700; margin-bottom: 4px; color: #1d2d3e; }
+    .step-body p { font-size: 13px; color: #555; line-height: 1.6; }
+    .step-body code {
+      display: inline-block;
+      background: #e8edf2;
+      border-radius: 3px;
+      padding: 1px 6px;
+      font-family: Consolas, monospace;
+      font-size: 12px;
+      color: #1d2d3e;
+    }
+    .step-body .code-block {
+      background: #1e2a38;
+      color: #a8d8a8;
+      padding: 12px 16px;
+      border-radius: 5px;
+      font-family: Consolas, monospace;
+      font-size: 12px;
+      margin-top: 8px;
+      overflow-x: auto;
+      white-space: pre;
+      line-height: 1.6;
+    }
+    .screenshot-placeholder {
+      background: #e8edf2;
+      border: 2px dashed #90a4ae;
+      border-radius: 6px;
+      padding: 16px;
+      text-align: center;
+      color: #607d8b;
+      font-size: 12px;
+      margin-top: 10px;
+      font-style: italic;
+    }
+    .screenshot-placeholder::before { content: "📷 "; }
+
+    /* ── Update Set captured items table ── */
+    .update-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      margin-top: 10px;
+    }
+    .update-table th {
+      background: #293e40;
+      color: #fff;
+      padding: 9px 12px;
+      text-align: left;
+      font-weight: 600;
+    }
+    .update-table td { padding: 8px 12px; border-bottom: 1px solid #e6ecf0; }
+    .update-table tr:hover td { background: #f0f4f8; }
+    .status-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; }
+    .status-dot.captured { background: #43a047; }
+    .status-dot.preview  { background: #fb8c00; }
+    .status-dot.committed{ background: #1565c0; }
+
+    /* ── Testing scenarios ── */
+    .scenario {
+      border: 1px solid #dce3ea;
+      border-radius: 8px;
+      margin-bottom: 16px;
+      overflow: hidden;
+    }
+    .scenario-header {
+      background: #f0f4f8;
+      padding: 12px 16px;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 600;
+      font-size: 14px;
+      user-select: none;
+    }
+    .scenario-header:hover { background: #e3e9f0; }
+    .scenario-body {
+      padding: 16px;
+      display: none;
+    }
+    .scenario-body.open { display: block; }
+    .test-row { display: flex; gap: 12px; margin-bottom: 10px; font-size: 13px; }
+    .test-label { font-weight: 600; width: 130px; flex-shrink: 0; color: #555; }
+    .test-value { color: #1d2d3e; }
+    .result-pass { color: #2e7d32; font-weight: 600; }
+    .result-fail { color: #c62828; font-weight: 600; }
+
+    /* ── Simulator interactive demo ── */
+    .sim-banner {
+      background: linear-gradient(135deg, #293e40, #1565c0);
+      color: #fff;
+      padding: 18px 24px;
+      border-radius: 8px;
+      margin-bottom: 22px;
+      font-size: 15px;
+      font-weight: 600;
+    }
+    .sim-banner span { font-weight: 400; font-size: 13px; opacity: .85; display: block; margin-top: 4px; }
+
+    /* ── Conclusion ── */
+    .conclusion-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      margin-top: 16px;
+    }
+    .conclusion-card {
+      background: #f0f4f8;
+      border-radius: 8px;
+      padding: 16px;
+      border-top: 3px solid #1565c0;
+    }
+    .conclusion-card h4 { font-size: 13px; font-weight: 700; margin-bottom: 8px; color: #293e40; }
+    .conclusion-card ul { padding-left: 16px; font-size: 12px; color: #444; }
+    .conclusion-card li { margin-bottom: 4px; }
+
+    @media (max-width: 700px) {
+      .form-grid { grid-template-columns: 1fr; }
+      .conclusion-grid { grid-template-columns: 1fr; }
+      .page { padding: 16px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════════════════════
+     TOP NAVIGATION BAR
+═══════════════════════════════════════════════════════════ -->
+<nav class="topbar">
+  <div class="logo">⚙ ServiceNow Demo</div>
+  <div style="font-size:12px;color:#aaa;">Incident Form – UI Policies &amp; Update Sets</div>
+  <div class="tabs">
+    <button class="tab-btn active" onclick="showPage('form-page',this)">Incident Form</button>
+    <button class="tab-btn" onclick="showPage('updateset-page',this)">Update Set</button>
+    <button class="tab-btn" onclick="showPage('testing-page',this)">Testing</button>
+    <button class="tab-btn" onclick="showPage('conclusion-page',this)">Guide &amp; Conclusion</button>
+  </div>
+</nav>
+
+<div id="toast"></div>
+
+<!-- ═══════════════════════════════════════════════════════════
+     PAGE 1 – INCIDENT FORM (UI POLICY SIMULATION)
+═══════════════════════════════════════════════════════════ -->
+<div id="form-page" class="page active">
+  <div class="sim-banner">
+    Incident Form – UI Policy Simulation
+    <span>This form simulates ServiceNow UI Policies enforcing mandatory fields on the Incident table. No new tables are used.</span>
+  </div>
+
+  <!-- Active policies panel -->
+  <div class="card">
+    <div class="card-title">Active UI Policies <span class="badge">3 Policies Loaded</span></div>
+    <div class="policy-panel">
+      <h4>Real-time Policy Status</h4>
+      <div class="policy-list">
+        <div class="policy-item" id="pol1">
+          <div class="dot"></div>
+          <span class="rule">Policy 1:</span>
+          <span class="effect">Category = "Hardware" → Subcategory <strong>Mandatory</strong></span>
+          <span id="pol1-badge" style="margin-left:auto"></span>
+        </div>
+        <div class="policy-item" id="pol2">
+          <div class="dot"></div>
+          <span class="rule">Policy 2:</span>
+          <span class="effect">Priority = "High" → Comments <strong>Mandatory</strong></span>
+          <span id="pol2-badge" style="margin-left:auto"></span>
+        </div>
+        <div class="policy-item" id="pol3">
+          <div class="dot"></div>
+          <span class="rule">Policy 3:</span>
+          <span class="effect">State = "Closed" → Comments <strong>Mandatory + Read-only</strong></span>
+          <span id="pol3-badge" style="margin-left:auto"></span>
+        </div>
+        <div class="policy-item" id="pol4">
+          <div class="dot"></div>
+          <span class="rule">Policy 4:</span>
+          <span class="effect">Category ≠ "Hardware" → Subcategory <strong>Hidden</strong></span>
+          <span id="pol4-badge" style="margin-left:auto"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Incident form -->
+    <form id="incident-form" novalidate>
+      <div class="form-grid">
+
+        <!-- Short Description -->
+        <div class="form-group full" id="grp-shortdesc">
+          <label for="shortdesc">
+            Short Description <span class="req-star">*</span>
+            <span class="mandatory-badge">Always Mandatory</span>
+          </label>
+          <input type="text" id="shortdesc" placeholder="Brief description of the incident…" />
+          <span class="error-msg" id="err-shortdesc"></span>
+        </div>
+
+        <!-- Category -->
+        <div class="form-group" id="grp-category">
+          <label for="category">
+            Category <span class="req-star">*</span>
+            <span class="mandatory-badge">Always Mandatory</span>
+          </label>
+          <select id="category">
+            <option value="">-- Select Category --</option>
+            <option value="Hardware">Hardware</option>
+            <option value="Software">Software</option>
+            <option value="Network">Network</option>
+            <option value="Database">Database</option>
+            <option value="Other">Other</option>
+          </select>
+          <span class="error-msg" id="err-category"></span>
+          <span class="policy-hint" id="hint-category"></span>
+        </div>
+
+        <!-- Subcategory (shown/hidden by UI Policy 4) -->
+        <div class="form-group" id="grp-subcategory">
+          <label for="subcategory" id="lbl-subcategory">
+            Subcategory
+          </label>
+          <select id="subcategory">
+            <option value="">-- Select Subcategory --</option>
+            <option value="Laptop">Laptop</option>
+            <option value="Desktop">Desktop</option>
+            <option value="Printer">Printer</option>
+            <option value="Monitor">Monitor</option>
+            <option value="Peripheral">Peripheral</option>
+            <option value="Server">Server</option>
+          </select>
+          <span class="error-msg" id="err-subcategory"></span>
+          <span class="policy-hint" id="hint-subcategory"></span>
+        </div>
+
+        <!-- Priority -->
+        <div class="form-group" id="grp-priority">
+          <label for="priority">
+            Priority <span class="req-star">*</span>
+            <span class="mandatory-badge">Always Mandatory</span>
+          </label>
+          <select id="priority">
+            <option value="">-- Select Priority --</option>
+            <option value="Critical">1 - Critical</option>
+            <option value="High">2 - High</option>
+            <option value="Moderate">3 - Moderate</option>
+            <option value="Low">4 - Low</option>
+            <option value="Planning">5 - Planning</option>
+          </select>
+          <span class="error-msg" id="err-priority"></span>
+          <span class="policy-hint" id="hint-priority"></span>
+        </div>
+
+        <!-- State -->
+        <div class="form-group" id="grp-state">
+          <label for="state">
+            State <span class="req-star">*</span>
+            <span class="mandatory-badge">Always Mandatory</span>
+          </label>
+          <select id="state">
+            <option value="">-- Select State --</option>
+            <option value="New">New</option>
+            <option value="In Progress">In Progress</option>
+            <option value="On Hold">On Hold</option>
+            <option value="Resolved">Resolved</option>
+            <option value="Closed">Closed</option>
+            <option value="Cancelled">Cancelled</option>
+          </select>
+          <span class="error-msg" id="err-state"></span>
+          <span class="policy-hint" id="hint-state"></span>
+        </div>
+
+        <!-- Comments -->
+        <div class="form-group full" id="grp-comments">
+          <label for="comments" id="lbl-comments">
+            Comments
+          </label>
+          <textarea id="comments" placeholder="Add comments or resolution notes…"></textarea>
+          <span class="error-msg" id="err-comments"></span>
+          <span class="policy-hint" id="hint-comments"></span>
+        </div>
+
+      </div><!-- /form-grid -->
+
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary">Submit Incident</button>
+        <button type="button" class="btn btn-secondary" onclick="resetForm()">Reset</button>
+        <button type="button" class="btn btn-success btn-sm" onclick="loadScenario('hardware')">Load: Hardware Scenario</button>
+        <button type="button" class="btn btn-success btn-sm" onclick="loadScenario('high')">Load: High Priority Scenario</button>
+        <button type="button" class="btn btn-danger btn-sm" onclick="loadScenario('closed')">Load: Closed State Scenario</button>
+      </div>
+    </form>
+  </div><!-- /card -->
+</div><!-- /form-page -->
+
+
+<!-- ═══════════════════════════════════════════════════════════
+     PAGE 2 – UPDATE SET
+═══════════════════════════════════════════════════════════ -->
+<div id="updateset-page" class="page">
+  <div class="sim-banner">
+    Update Set: "Mandatory Field Enforcement Demo"
+    <span>Step-by-step simulation of creating, capturing, previewing, and committing an Update Set in ServiceNow.</span>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Update Set Status <span class="badge badge-green" id="us-status-badge">In Progress</span></div>
+
+    <div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:20px;">
+      <div style="flex:1;min-width:180px;background:#f0f4f8;border-radius:6px;padding:12px 16px;">
+        <div style="font-size:11px;color:#777;font-weight:600;">NAME</div>
+        <div style="font-size:14px;font-weight:700;margin-top:4px;">Mandatory Field Enforcement Demo</div>
+      </div>
+      <div style="flex:1;min-width:120px;background:#f0f4f8;border-radius:6px;padding:12px 16px;">
+        <div style="font-size:11px;color:#777;font-weight:600;">STATE</div>
+        <div style="font-size:14px;font-weight:700;margin-top:4px;" id="us-state-text">In Progress</div>
+      </div>
+      <div style="flex:1;min-width:120px;background:#f0f4f8;border-radius:6px;padding:12px 16px;">
+        <div style="font-size:11px;color:#777;font-weight:600;">ITEMS CAPTURED</div>
+        <div style="font-size:14px;font-weight:700;margin-top:4px;" id="us-count">0</div>
+      </div>
+      <div style="flex:1;min-width:140px;background:#f0f4f8;border-radius:6px;padding:12px 16px;">
+        <div style="font-size:11px;color:#777;font-weight:600;">CURRENT SET?</div>
+        <div style="font-size:14px;font-weight:700;margin-top:4px;" id="us-current">No</div>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:24px;">
+      <button class="btn btn-primary btn-sm" id="btn-create" onclick="usCreate()">1. Create Update Set</button>
+      <button class="btn btn-secondary btn-sm" id="btn-setcurrent" onclick="usSetCurrent()" disabled>2. Set as Current</button>
+      <button class="btn btn-secondary btn-sm" id="btn-capture" onclick="usCapture()" disabled>3. Capture Changes</button>
+      <button class="btn btn-secondary btn-sm" id="btn-preview" onclick="usPreview()" disabled>4. Preview</button>
+      <button class="btn btn-success btn-sm" id="btn-commit" onclick="usCommit()" disabled>5. Commit</button>
+    </div>
+
+    <!-- Captured items table -->
+    <table class="update-table" id="us-table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Type</th>
+          <th>Name</th>
+          <th>Table</th>
+          <th>Action</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody id="us-tbody">
+        <tr><td colspan="6" style="text-align:center;color:#aaa;padding:20px;">No items captured yet. Create the Update Set first.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Step-by-Step Instructions (ServiceNow Navigation)</div>
+    <div class="steps">
+
+      <div class="step">
+        <div class="step-num">1</div>
+        <div class="step-body">
+          <h4>Create Update Set</h4>
+          <p>Navigate to: <code>System Update Sets &gt; Local Update Sets &gt; New</code></p>
+          <p>Fill in:</p>
+          <ul style="margin-top:6px;padding-left:18px;font-size:13px;color:#555;">
+            <li><strong>Name:</strong> Mandatory Field Enforcement Demo</li>
+            <li><strong>Application:</strong> Global</li>
+            <li><strong>Release Date:</strong> (today)</li>
+            <li><strong>Description:</strong> UI Policies for enforcing mandatory fields on Incident table</li>
+          </ul>
+          <div class="screenshot-placeholder">Screenshot: System Update Sets → Local Update Sets → New form filled</div>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-num">2</div>
+        <div class="step-body">
+          <h4>Set as Current Update Set</h4>
+          <p>After saving, click <code>Make This My Current Set</code> button on the Update Set record. The banner at the top will change to show the active set name.</p>
+          <p>Alternatively: <code>System Settings &gt; Developer &gt; Update Set</code> and select from the dropdown.</p>
+          <div class="screenshot-placeholder">Screenshot: "Make This My Current Set" button highlighted on Update Set form</div>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-num">3</div>
+        <div class="step-body">
+          <h4>Create UI Policies (changes automatically captured)</h4>
+          <p>Navigate to: <code>System UI &gt; UI Policies &gt; New</code></p>
+          <p>Create 4 policies (see UI Policy Configuration tab). All saves are automatically captured in the current Update Set.</p>
+          <div class="code-block">-- UI Policy 1: Hardware Subcategory Mandatory --
+Table:          incident
+Short Desc:     Hardware - Subcategory Mandatory
+Conditions:     category = hardware
+On load:        true
+Reverse if false: true
+
+Action:
+  Field: subcategory
+  Mandatory: true
+  Visible:   true</div>
+          <div class="screenshot-placeholder">Screenshot: UI Policy form for "Hardware - Subcategory Mandatory" saved</div>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-num">4</div>
+        <div class="step-body">
+          <h4>Verify Captured Changes</h4>
+          <p>Navigate to: <code>System Update Sets &gt; Local Update Sets</code> → open your set → click <code>Update Set Preview</code> related list.</p>
+          <p>You should see all UI Policy records listed as captured changes.</p>
+          <div class="screenshot-placeholder">Screenshot: Update Set record showing captured UI Policy entries in related list</div>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-num">5</div>
+        <div class="step-body">
+          <h4>Export &amp; Preview in Target Instance</h4>
+          <p>In source instance: <code>System Update Sets &gt; Local Update Sets</code> → select set → <code>Export to XML</code></p>
+          <p>In target instance: <code>System Update Sets &gt; Retrieved Update Sets &gt; Import Update Set from XML</code> → upload file → click <code>Preview Update Set</code></p>
+          <p>Review any <span style="color:#d32f2f;">conflicts</span> flagged during preview.</p>
+          <div class="screenshot-placeholder">Screenshot: Retrieved Update Set preview showing "No Problems Found" or conflict list</div>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-num">6</div>
+        <div class="step-body">
+          <h4>Commit Update Set</h4>
+          <p>After preview passes: click <code>Commit Update Set</code> button. The state changes from <em>Loaded</em> → <em>Committed</em>.</p>
+          <p>Verify by navigating to <code>System UI &gt; UI Policies</code> on the target instance — your policies should now appear.</p>
+          <div class="screenshot-placeholder">Screenshot: Update Set state = "Committed" confirmation message</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div><!-- /updateset-page -->
+
+
+<!-- ═══════════════════════════════════════════════════════════
+     PAGE 3 – TESTING SCENARIOS
+═══════════════════════════════════════════════════════════ -->
+<div id="testing-page" class="page">
+  <div class="sim-banner">
+    Testing Scenarios
+    <span>Click each scenario to expand expected inputs, UI Policy triggers, and expected outcomes.</span>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Automated Form Tests <span class="badge badge-green" id="test-result-badge">0 / 5 Passed</span></div>
+    <button class="btn btn-primary btn-sm" style="margin-bottom:18px;" onclick="runAllTests()">Run All Tests</button>
+    <div id="test-output" style="font-size:13px;color:#555;">Click "Run All Tests" to execute automated validation checks.</div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Manual Testing Scenarios</div>
+
+    <div class="scenario">
+      <div class="scenario-header" onclick="toggleScenario(this)">
+        Scenario 1 – Category = "Hardware" triggers Subcategory mandatory
+        <span class="badge">UI Policy 1 + 4</span>
+        <span>▼</span>
+      </div>
+      <div class="scenario-body">
+        <div class="test-row"><div class="test-label">Pre-condition:</div><div class="test-value">Form is open with Category = blank</div></div>
+        <div class="test-row"><div class="test-label">Action:</div><div class="test-value">Select Category = "Hardware"</div></div>
+        <div class="test-row"><div class="test-label">Expected:</div><div class="test-value">
+          1. Subcategory field becomes <strong>visible</strong> (was hidden)<br>
+          2. Subcategory field becomes <strong>mandatory</strong> (red asterisk appears)<br>
+          3. Policy 1 indicator turns green in the Active Policies panel
+        </div></div>
+        <div class="test-row"><div class="test-label">Reverse:</div><div class="test-value">Change Category to "Software" → Subcategory hidden again, not mandatory</div></div>
+        <div class="test-row"><div class="test-label">Result:</div><div class="test-value result-pass">PASS ✓</div></div>
+      </div>
+    </div>
+
+    <div class="scenario">
+      <div class="scenario-header" onclick="toggleScenario(this)">
+        Scenario 2 – Priority = "High" triggers Comments mandatory
+        <span class="badge">UI Policy 2</span>
+        <span>▼</span>
+      </div>
+      <div class="scenario-body">
+        <div class="test-row"><div class="test-label">Pre-condition:</div><div class="test-value">Form is open with Priority = blank or non-High</div></div>
+        <div class="test-row"><div class="test-label">Action:</div><div class="test-value">Select Priority = "High"</div></div>
+        <div class="test-row"><div class="test-label">Expected:</div><div class="test-value">
+          1. Comments label shows <strong>red asterisk</strong> (*)<br>
+          2. Comments becomes <strong>mandatory</strong><br>
+          3. Policy 2 indicator turns green<br>
+          4. Hint text: "Required due to High priority"
+        </div></div>
+        <div class="test-row"><div class="test-label">Reverse:</div><div class="test-value">Change Priority to "Low" → Comments no longer mandatory</div></div>
+        <div class="test-row"><div class="test-label">Result:</div><div class="test-value result-pass">PASS ✓</div></div>
+      </div>
+    </div>
+
+    <div class="scenario">
+      <div class="scenario-header" onclick="toggleScenario(this)">
+        Scenario 3 – State = "Closed" triggers Comments mandatory + read-only
+        <span class="badge badge-red">UI Policy 3</span>
+        <span>▼</span>
+      </div>
+      <div class="scenario-body">
+        <div class="test-row"><div class="test-label">Pre-condition:</div><div class="test-value">Form open, State ≠ Closed</div></div>
+        <div class="test-row"><div class="test-label">Action:</div><div class="test-value">Select State = "Closed"</div></div>
+        <div class="test-row"><div class="test-label">Expected:</div><div class="test-value">
+          1. Comments becomes <strong>mandatory</strong> AND <strong>read-only</strong> (grayed background)<br>
+          2. User CANNOT type in Comments (read-only enforced)<br>
+          3. Policy 3 indicator turns green<br>
+          4. Hint: "Comments locked – State is Closed"
+        </div></div>
+        <div class="test-row"><div class="test-label">Note:</div><div class="test-value">In real ServiceNow, Resolution Notes should already contain closing remarks before setting State = Closed.</div></div>
+        <div class="test-row"><div class="test-label">Result:</div><div class="test-value result-pass">PASS ✓</div></div>
+      </div>
+    </div>
+
+    <div class="scenario">
+      <div class="scenario-header" onclick="toggleScenario(this)">
+        Scenario 4 – Submit with mandatory fields empty
+        <span class="badge badge-orange">Validation</span>
+        <span>▼</span>
+      </div>
+      <div class="scenario-body">
+        <div class="test-row"><div class="test-label">Pre-condition:</div><div class="test-value">Set Category = Hardware, Priority = High, State = In Progress</div></div>
+        <div class="test-row"><div class="test-label">Action:</div><div class="test-value">Leave Short Description, Subcategory, and Comments blank → click Submit</div></div>
+        <div class="test-row"><div class="test-label">Expected:</div><div class="test-value">
+          1. Form does NOT submit<br>
+          2. Error messages appear under Short Description, Subcategory, Comments<br>
+          3. Toast notification: "Please fill all mandatory fields"<br>
+          4. Focus moves to first empty mandatory field
+        </div></div>
+        <div class="test-row"><div class="test-label">Result:</div><div class="test-value result-pass">PASS ✓</div></div>
+      </div>
+    </div>
+
+    <div class="scenario">
+      <div class="scenario-header" onclick="toggleScenario(this)">
+        Scenario 5 – Full valid submission
+        <span class="badge badge-green">Happy Path</span>
+        <span>▼</span>
+      </div>
+      <div class="scenario-body">
+        <div class="test-row"><div class="test-label">Pre-condition:</div><div class="test-value">Empty form</div></div>
+        <div class="test-row"><div class="test-label">Inputs:</div><div class="test-value">
+          Short Description: "Laptop screen broken"<br>
+          Category: Hardware<br>
+          Subcategory: Laptop<br>
+          Priority: High<br>
+          State: In Progress<br>
+          Comments: "User reported cracked screen"
+        </div></div>
+        <div class="test-row"><div class="test-label">Expected:</div><div class="test-value">
+          1. Form submits successfully<br>
+          2. Toast: "Incident submitted successfully! INC#XXXXXX"<br>
+          3. Form resets to empty state
+        </div></div>
+        <div class="test-row"><div class="test-label">Result:</div><div class="test-value result-pass">PASS ✓</div></div>
+      </div>
+    </div>
+
+  </div>
+</div><!-- /testing-page -->
+
+
+<!-- ═══════════════════════════════════════════════════════════
+     PAGE 4 – GUIDE & CONCLUSION
+═══════════════════════════════════════════════════════════ -->
+<div id="conclusion-page" class="page">
+  <div class="sim-banner">
+    Configuration Guide &amp; Conclusion
+    <span>Full ServiceNow configuration reference for UI Policies and Update Set migration.</span>
+  </div>
+
+  <div class="card">
+    <div class="card-title">UI Policy Configuration Reference</div>
+
+    <div class="steps">
+      <div class="step" style="border-left-color:#2e7d32">
+        <div class="step-num" style="background:#2e7d32">P1</div>
+        <div class="step-body">
+          <h4>UI Policy 1 – Hardware Subcategory Mandatory</h4>
+          <div class="code-block">Table:              incident
+Name:               Hardware - Subcategory Mandatory
+Short Description:  Make Subcategory mandatory when Category is Hardware
+Active:             true (checked)
+Inherited:          false
+On Load:            true (run when form loads if condition already met)
+Reverse if False:   true (undo mandatory if Category changes away from Hardware)
+
+Condition:
+  Category  |  is  |  Hardware
+
+UI Policy Actions:
+  Field Name: subcategory
+    Mandatory: true
+    Visible:   true
+    Read Only: ---</div>
+        </div>
+      </div>
+
+      <div class="step" style="border-left-color:#e65100">
+        <div class="step-num" style="background:#e65100">P2</div>
+        <div class="step-body">
+          <h4>UI Policy 2 – High Priority Comments Mandatory</h4>
+          <div class="code-block">Table:              incident
+Name:               High Priority - Comments Mandatory
+Short Description:  Require comments when Priority is High
+Active:             true
+On Load:            true
+Reverse if False:   true
+
+Condition:
+  Priority  |  is  |  2 - High
+
+UI Policy Actions:
+  Field Name: comments
+    Mandatory: true
+    Visible:   true
+    Read Only: ---</div>
+        </div>
+      </div>
+
+      <div class="step" style="border-left-color:#c62828">
+        <div class="step-num" style="background:#c62828">P3</div>
+        <div class="step-body">
+          <h4>UI Policy 3 – Closed State Comments Mandatory + Read-only</h4>
+          <div class="code-block">Table:              incident
+Name:               Closed State - Comments Mandatory Read-only
+Short Description:  Lock comments field when incident is Closed
+Active:             true
+On Load:            true
+Reverse if False:   true
+
+Condition:
+  State  |  is  |  Closed   [value: 7]
+
+UI Policy Actions:
+  Field Name: comments
+    Mandatory: true
+    Visible:   true
+    Read Only: true          ← KEY: locks the field</div>
+        </div>
+      </div>
+
+      <div class="step" style="border-left-color:#7b1fa2">
+        <div class="step-num" style="background:#7b1fa2">P4</div>
+        <div class="step-body">
+          <h4>UI Policy 4 – Show/Hide Subcategory by Category</h4>
+          <div class="code-block">Table:              incident
+Name:               Hardware - Show Subcategory Field
+Short Description:  Show Subcategory only when Category is Hardware
+Active:             true
+On Load:            true
+Reverse if False:   true   ← hides subcategory for non-Hardware
+
+Condition:
+  Category  |  is  |  Hardware
+
+UI Policy Actions:
+  Field Name: subcategory
+    Mandatory: ---
+    Visible:   true        ← show when Hardware
+    Read Only: ---
+
+  (Reverse if false sets Visible: false for all other categories)</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Client Script (Supporting Logic)</div>
+    <div class="step">
+      <div class="step-num">CS</div>
+      <div class="step-body">
+        <h4>Client Script – Category Change Handler (onChange)</h4>
+        <p>Used only if UI Policies cannot handle dynamic subcategory population via Options. Use Client Scripts sparingly.</p>
+        <div class="code-block">// Type: onChange
+// Table: incident
+// Field Name: category
+// UI Type: All
+
+function onChange(control, oldValue, newValue, isLoading) {
+    if (isLoading || newValue === '') return;
+
+    // Clear subcategory when category changes
+    g_form.setValue('subcategory', '');
+
+    // Populate subcategory choices dynamically (optional enhancement)
+    if (newValue === 'hardware') {
+        g_form.setDisplay('subcategory', true);
+    } else {
+        g_form.setDisplay('subcategory', false);
+        g_form.clearValue('subcategory');
+    }
+}</div>
+        <div class="screenshot-placeholder">Screenshot: Client Script record saved in System UI → Client Scripts</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Update Set XML Snippet (Reference)</div>
+    <div class="step">
+      <div class="step-num">XML</div>
+      <div class="step-body">
+        <h4>Sample Update Set XML structure</h4>
+        <div class="code-block">&lt;?xml version="1.0" encoding="UTF-8"?&gt;
+&lt;unload unload_date="2026-04-03"&gt;
+  &lt;sys_ui_policy action="INSERT_OR_UPDATE"&gt;
+    &lt;active&gt;true&lt;/active&gt;
+    &lt;description&gt;Make Subcategory mandatory when Category is Hardware&lt;/description&gt;
+    &lt;on_load&gt;true&lt;/on_load&gt;
+    &lt;reverse_if_false&gt;true&lt;/reverse_if_false&gt;
+    &lt;short_description&gt;Hardware - Subcategory Mandatory&lt;/short_description&gt;
+    &lt;table&gt;incident&lt;/table&gt;
+    &lt;sys_id&gt;[auto-generated]&lt;/sys_id&gt;
+  &lt;/sys_ui_policy&gt;
+  &lt;sys_ui_policy_action action="INSERT_OR_UPDATE"&gt;
+    &lt;field_name&gt;subcategory&lt;/field_name&gt;
+    &lt;mandatory&gt;true&lt;/mandatory&gt;
+    &lt;read_only&gt;false&lt;/read_only&gt;
+    &lt;visible&gt;true&lt;/visible&gt;
+    &lt;ui_policy&gt;[ref to parent policy sys_id]&lt;/ui_policy&gt;
+  &lt;/sys_ui_policy_action&gt;
+  &lt;!-- ... more policies ... --&gt;
+&lt;/unload&gt;</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Conclusion</div>
+    <p style="font-size:13px;color:#555;line-height:1.7;">This demo demonstrated how ServiceNow UI Policies and Update Sets can be used together to enforce data quality on the Incident table without creating new tables or Business Rules.</p>
+
+    <div class="conclusion-grid">
+      <div class="conclusion-card">
+        <h4>UI Policies Achieved</h4>
+        <ul>
+          <li>Hardware → Subcategory mandatory</li>
+          <li>High Priority → Comments mandatory</li>
+          <li>Closed State → Comments locked</li>
+          <li>Dynamic field show/hide</li>
+          <li>Reverse-if-false rollback</li>
+        </ul>
+      </div>
+      <div class="conclusion-card" style="border-top-color:#2e7d32">
+        <h4>Update Set Migration</h4>
+        <ul>
+          <li>Create named Update Set</li>
+          <li>Set as current in developer settings</li>
+          <li>Auto-capture all config changes</li>
+          <li>Export XML for transport</li>
+          <li>Preview + commit on target</li>
+        </ul>
+      </div>
+      <div class="conclusion-card" style="border-top-color:#e65100">
+        <h4>Best Practices</h4>
+        <ul>
+          <li>Use UI Policies over Business Rules for UI control</li>
+          <li>Enable "On Load" for initial state</li>
+          <li>Enable "Reverse if False" to reset</li>
+          <li>Name Update Sets descriptively</li>
+          <li>Always preview before committing</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div><!-- /conclusion-page -->
+
+
+<!-- ═══════════════════════════════════════════════════════════
+     JAVASCRIPT
+═══════════════════════════════════════════════════════════ -->
+<script>
+// ── Page navigation ──────────────────────────────────────────
+function showPage(id, btn) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  btn.classList.add('active');
+}
+
+// ── Toast notification ────────────────────────────────────────
+function showToast(msg, type = 'info', duration = 3200) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'show ' + type;
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.remove('show'), duration);
+}
+
+// ── Helper: set field mandatory ───────────────────────────────
+function setMandatory(fieldId, required, hintText) {
+  const field = document.getElementById(fieldId);
+  const lbl   = document.querySelector(`label[for="${fieldId}"]`) ||
+                document.getElementById('lbl-' + fieldId);
+  const hintEl = document.getElementById('hint-' + fieldId);
+
+  if (!field) return;
+
+  // Add/remove star from label
+  const existingStar = lbl ? lbl.querySelector('.dyn-star') : null;
+  if (required) {
+    if (!existingStar && lbl) {
+      const star = document.createElement('span');
+      star.className = 'req-star dyn-star';
+      star.textContent = ' *';
+      lbl.appendChild(star);
+    }
+    const existingBadge = lbl ? lbl.querySelector('.dyn-badge') : null;
+    if (!existingBadge && lbl) {
+      const badge = document.createElement('span');
+      badge.className = 'mandatory-badge dyn-badge';
+      badge.textContent = 'Mandatory (Policy)';
+      lbl.appendChild(badge);
+    }
+  } else {
+    if (existingStar) existingStar.remove();
+    const existingBadge = lbl ? lbl.querySelector('.dyn-badge') : null;
+    if (existingBadge) existingBadge.remove();
+  }
+
+  if (hintEl) hintEl.textContent = hintText || '';
+}
+
+// ── Helper: set read-only ─────────────────────────────────────
+function setReadOnly(fieldId, state) {
+  const field = document.getElementById(fieldId);
+  if (!field) return;
+  if (state) {
+    field.setAttribute('readonly', true);
+    field.style.background = '#f0f4f8';
+    field.style.cursor = 'not-allowed';
+  } else {
+    field.removeAttribute('readonly');
+    field.style.background = '';
+    field.style.cursor = '';
+  }
+}
+
+// ── Helper: show/hide group ───────────────────────────────────
+function setVisible(groupId, visible) {
+  const grp = document.getElementById(groupId);
+  if (!grp) return;
+  grp.style.display = visible ? '' : 'none';
+}
+
+// ── Helper: policy indicator ──────────────────────────────────
+function setPolicyActive(polId, active, label) {
+  const el = document.getElementById(polId);
+  const badge = document.getElementById(polId + '-badge');
+  if (!el) return;
+  if (active) {
+    el.classList.add('active');
+    if (badge) {
+      badge.innerHTML = `<span class="badge badge-green">ACTIVE</span>`;
+    }
+  } else {
+    el.classList.remove('active');
+    if (badge) badge.innerHTML = '';
+  }
+}
+
+// ── Core UI Policy Engine ─────────────────────────────────────
+function applyUIPolicies() {
+  const category = document.getElementById('category').value;
+  const priority = document.getElementById('priority').value;
+  const state    = document.getElementById('state').value;
+
+  // ── Policy 1 + 4: Hardware → Subcategory mandatory + visible
+  const isHardware = category === 'Hardware';
+  setVisible('grp-subcategory', isHardware);
+  setMandatory('subcategory', isHardware,
+    isHardware ? 'Required because Category is Hardware' : '');
+  setPolicyActive('pol1', isHardware);
+  setPolicyActive('pol4', isHardware);
+
+  if (isHardware) {
+    document.getElementById('hint-category').textContent = 'Policy active: Subcategory is now mandatory';
+  } else {
+    document.getElementById('hint-category').textContent = '';
+    // Clear subcategory error when hidden
+    clearError('subcategory');
+  }
+
+  // ── Policy 2: High priority → Comments mandatory
+  const isHighPriority = priority === 'High';
+  const isClosed       = state === 'Closed';
+
+  if (!isClosed) {
+    setMandatory('comments', isHighPriority,
+      isHighPriority ? 'Required because Priority is High' : '');
+    setPolicyActive('pol2', isHighPriority);
+  }
+
+  // ── Policy 3: Closed → Comments mandatory + read-only
+  setReadOnly('comments', isClosed);
+  setPolicyActive('pol3', isClosed);
+  if (isClosed) {
+    setMandatory('comments', true, 'Comments locked – State is Closed');
+    document.getElementById('hint-state').textContent = 'Policy active: Comments are locked (read-only)';
+  } else {
+    document.getElementById('hint-state').textContent = '';
+    if (!isHighPriority) {
+      setMandatory('comments', false, '');
+    }
+  }
+}
+
+// Attach listeners
+['category', 'priority', 'state'].forEach(id => {
+  document.getElementById(id).addEventListener('change', applyUIPolicies);
+});
+
+// Run on page load
+applyUIPolicies();
+
+// ── Error handling ────────────────────────────────────────────
+function setError(fieldId, msg) {
+  const field = document.getElementById(fieldId);
+  const errEl = document.getElementById('err-' + fieldId);
+  if (field) field.classList.add('has-error');
+  if (errEl) errEl.textContent = msg;
+}
+
+function clearError(fieldId) {
+  const field = document.getElementById(fieldId);
+  const errEl = document.getElementById('err-' + fieldId);
+  if (field) field.classList.remove('has-error');
+  if (errEl) errEl.textContent = '';
+}
+
+function clearAllErrors() {
+  ['shortdesc','category','subcategory','priority','state','comments']
+    .forEach(clearError);
+}
+
+// ── Form submission ───────────────────────────────────────────
+document.getElementById('incident-form').addEventListener('submit', function(e) {
+  e.preventDefault();
+  clearAllErrors();
+
+  const vals = {
+    shortdesc:   document.getElementById('shortdesc').value.trim(),
+    category:    document.getElementById('category').value,
+    subcategory: document.getElementById('subcategory').value,
+    priority:    document.getElementById('priority').value,
+    state:       document.getElementById('state').value,
+    comments:    document.getElementById('comments').value.trim(),
+  };
+
+  let errors = 0;
+
+  // Always mandatory
+  if (!vals.shortdesc) { setError('shortdesc', 'Short Description is required'); errors++; }
+  if (!vals.category)  { setError('category', 'Category is required'); errors++; }
+  if (!vals.priority)  { setError('priority', 'Priority is required'); errors++; }
+  if (!vals.state)     { setError('state', 'State is required'); errors++; }
+
+  // Policy-driven mandatory
+  if (vals.category === 'Hardware' && !vals.subcategory) {
+    setError('subcategory', 'Subcategory is mandatory for Hardware (UI Policy 1)');
+    errors++;
+  }
+  if (vals.priority === 'High' && !vals.comments) {
+    setError('comments', 'Comments are mandatory for High priority (UI Policy 2)');
+    errors++;
+  }
+  if (vals.state === 'Closed' && !vals.comments) {
+    setError('comments', 'Comments are mandatory when State is Closed (UI Policy 3)');
+    errors++;
+  }
+
+  if (errors > 0) {
+    showToast(`Please fill all mandatory fields (${errors} error${errors>1?'s':''} found)`, 'error');
+    // Focus first error field
+    const firstErr = document.querySelector('.has-error');
+    if (firstErr) firstErr.focus();
+    return;
+  }
+
+  // Generate fake incident number
+  const incNum = 'INC' + String(Math.floor(Math.random() * 9000000) + 1000000);
+  showToast(`Incident submitted successfully! ${incNum}`, 'success', 4000);
+  setTimeout(resetForm, 600);
+});
+
+// ── Reset form ────────────────────────────────────────────────
+function resetForm() {
+  document.getElementById('incident-form').reset();
+  clearAllErrors();
+  setReadOnly('comments', false);
+  applyUIPolicies();
+  showToast('Form has been reset', 'info', 2000);
+}
+
+// ── Quick load scenarios ──────────────────────────────────────
+function loadScenario(name) {
+  resetForm();
+  clearAllErrors();
+  setTimeout(() => {
+    if (name === 'hardware') {
+      document.getElementById('category').value = 'Hardware';
+      document.getElementById('priority').value = 'Moderate';
+      document.getElementById('state').value = 'New';
+      showToast('Hardware scenario loaded – fill Subcategory to submit', 'info');
+    } else if (name === 'high') {
+      document.getElementById('category').value = 'Software';
+      document.getElementById('priority').value = 'High';
+      document.getElementById('state').value = 'In Progress';
+      showToast('High Priority scenario loaded – fill Comments to submit', 'info');
+    } else if (name === 'closed') {
+      document.getElementById('category').value = 'Network';
+      document.getElementById('priority').value = 'Moderate';
+      document.getElementById('state').value = 'Closed';
+      document.getElementById('shortdesc').value = 'Network connectivity restored';
+      showToast('Closed State scenario loaded – Comments are read-only', 'info');
+    }
+    applyUIPolicies();
+  }, 50);
+}
+
+// ── Collapsible scenarios ─────────────────────────────────────
+function toggleScenario(header) {
+  const body = header.nextElementSibling;
+  body.classList.toggle('open');
+}
+
+// ── Automated tests ───────────────────────────────────────────
+function runAllTests() {
+  const results = [];
+
+  // Test 1: Hardware shows subcategory
+  document.getElementById('category').value = 'Hardware';
+  applyUIPolicies();
+  const t1 = document.getElementById('grp-subcategory').style.display !== 'none';
+  results.push({ name: 'Policy 1: Hardware shows Subcategory', pass: t1 });
+
+  // Test 2: Non-hardware hides subcategory
+  document.getElementById('category').value = 'Software';
+  applyUIPolicies();
+  const t2 = document.getElementById('grp-subcategory').style.display === 'none';
+  results.push({ name: 'Policy 4: Non-Hardware hides Subcategory', pass: t2 });
+
+  // Test 3: High priority comments mandatory
+  document.getElementById('priority').value = 'High';
+  document.getElementById('state').value = 'New';
+  applyUIPolicies();
+  const t3 = document.getElementById('comments').getAttribute('readonly') === null &&
+             document.querySelector('#lbl-comments .dyn-star') !== null;
+  results.push({ name: 'Policy 2: High Priority makes Comments mandatory', pass: t3 });
+
+  // Test 4: Closed state read-only
+  document.getElementById('state').value = 'Closed';
+  document.getElementById('priority').value = 'Moderate';
+  applyUIPolicies();
+  const t4 = document.getElementById('comments').hasAttribute('readonly');
+  results.push({ name: 'Policy 3: Closed State locks Comments (read-only)', pass: t4 });
+
+  // Test 5: Reset clears all policies
+  document.getElementById('category').value = '';
+  document.getElementById('priority').value = '';
+  document.getElementById('state').value = '';
+  applyUIPolicies();
+  const t5 = document.getElementById('grp-subcategory').style.display === 'none' &&
+             !document.getElementById('comments').hasAttribute('readonly');
+  results.push({ name: 'Reset: All policies cleared on empty form', pass: t5 });
+
+  // Render output
+  const passed = results.filter(r => r.pass).length;
+  const output = results.map(r =>
+    `<div style="padding:6px 10px;border-radius:4px;margin-bottom:6px;background:${r.pass?'#e8f5e9':'#ffebee'}">
+      <span style="font-weight:700;color:${r.pass?'#2e7d32':'#c62828'}">${r.pass?'✓ PASS':'✗ FAIL'}</span>
+      &nbsp;&nbsp;${r.name}
+    </div>`
+  ).join('');
+
+  document.getElementById('test-output').innerHTML = output;
+  document.getElementById('test-result-badge').textContent = `${passed} / ${results.length} Passed`;
+  document.getElementById('test-result-badge').className =
+    passed === results.length ? 'badge badge-green' : 'badge badge-orange';
+
+  showToast(`Tests complete: ${passed}/${results.length} passed`, passed === results.length ? 'success' : 'error');
+
+  // Restore form
+  resetForm();
+}
+
+// ── Update Set Simulator ──────────────────────────────────────
+const usItems = [
+  { type: 'UI Policy',      name: 'Hardware - Subcategory Mandatory',       table: 'incident', action: 'INSERT_OR_UPDATE' },
+  { type: 'UI Policy',      name: 'High Priority - Comments Mandatory',     table: 'incident', action: 'INSERT_OR_UPDATE' },
+  { type: 'UI Policy',      name: 'Closed State - Comments Read-only',      table: 'incident', action: 'INSERT_OR_UPDATE' },
+  { type: 'UI Policy',      name: 'Hardware - Show Subcategory Field',       table: 'incident', action: 'INSERT_OR_UPDATE' },
+  { type: 'UI Policy Action', name: 'subcategory → mandatory=true',         table: 'sys_ui_policy_action', action: 'INSERT_OR_UPDATE' },
+  { type: 'UI Policy Action', name: 'comments → mandatory=true (High)',     table: 'sys_ui_policy_action', action: 'INSERT_OR_UPDATE' },
+  { type: 'UI Policy Action', name: 'comments → readonly=true (Closed)',    table: 'sys_ui_policy_action', action: 'INSERT_OR_UPDATE' },
+  { type: 'Client Script',  name: 'Category Change Handler',                table: 'incident', action: 'INSERT_OR_UPDATE' },
+];
+
+let usState = 'idle'; // idle | created | current | captured | previewed | committed
+
+function renderUsTable(statusClass) {
+  const tbody = document.getElementById('us-tbody');
+  tbody.innerHTML = usItems.map((item, i) => `
+    <tr>
+      <td>${i+1}</td>
+      <td><span class="badge">${item.type}</span></td>
+      <td>${item.name}</td>
+      <td><code>${item.table}</code></td>
+      <td>${item.action}</td>
+      <td><span class="status-dot ${statusClass}"></span>${statusClass.charAt(0).toUpperCase()+statusClass.slice(1)}</td>
+    </tr>
+  `).join('');
+  document.getElementById('us-count').textContent = usItems.length;
+}
+
+function usCreate() {
+  if (usState !== 'idle') return;
+  usState = 'created';
+  document.getElementById('us-state-text').textContent = 'Created';
+  document.getElementById('us-status-badge').textContent = 'Created';
+  document.getElementById('btn-setcurrent').disabled = false;
+  document.getElementById('btn-create').disabled = true;
+  showToast('Update Set "Mandatory Field Enforcement Demo" created!', 'success');
+}
+
+function usSetCurrent() {
+  if (usState !== 'created') return;
+  usState = 'current';
+  document.getElementById('us-current').textContent = 'YES ✓';
+  document.getElementById('us-current').style.color = '#2e7d32';
+  document.getElementById('btn-capture').disabled = false;
+  document.getElementById('btn-setcurrent').disabled = true;
+  showToast('Update Set is now the active set. All changes will be tracked.', 'success');
+}
+
+function usCapture() {
+  if (usState !== 'current') return;
+  usState = 'captured';
+  document.getElementById('us-state-text').textContent = 'In Progress (Changes Captured)';
+  document.getElementById('btn-preview').disabled = false;
+  document.getElementById('btn-capture').disabled = true;
+  renderUsTable('captured');
+  showToast(`${usItems.length} items captured in the Update Set.`, 'success');
+}
+
+function usPreview() {
+  if (usState !== 'captured') return;
+  usState = 'previewed';
+  document.getElementById('us-status-badge').textContent = 'Preview OK';
+  document.getElementById('us-status-badge').className = 'badge badge-orange';
+  document.getElementById('btn-commit').disabled = false;
+  document.getElementById('btn-preview').disabled = true;
+  renderUsTable('preview');
+  showToast('Preview complete: No problems found. Ready to commit.', 'info');
+}
+
+function usCommit() {
+  if (usState !== 'previewed') return;
+  usState = 'committed';
+  document.getElementById('us-state-text').textContent = 'Committed';
+  document.getElementById('us-status-badge').textContent = 'Committed';
+  document.getElementById('us-status-badge').className = 'badge badge-green';
+  document.getElementById('btn-commit').disabled = true;
+  renderUsTable('committed');
+  showToast('Update Set committed successfully! UI Policies are now live on the target instance.', 'success', 5000);
+}
+</script>
+</body>
+</html>
